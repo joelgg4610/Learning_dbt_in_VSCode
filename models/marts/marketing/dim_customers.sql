@@ -10,6 +10,10 @@ orders as (
 
 ),
 
+payments as (
+    select * from {{ ref('stg_stripe__payments') }}
+),
+
 customer_orders as (
 
     select
@@ -25,6 +29,16 @@ customer_orders as (
 
 ),
 
+order_payments as (
+        select
+             orders.customer_id,
+             sum(payments.amount) as amount
+        from payments
+           join orders on orders.order_id = payments.order_id
+    group by
+           orders.customer_id
+),
+
 final as (
 
     select
@@ -33,11 +47,13 @@ final as (
         customers.last_name,
         customer_orders.first_order_date,
         customer_orders.most_recent_order_date,
-        coalesce(customer_orders.number_of_orders, 0) as number_of_orders
+        coalesce(customer_orders.number_of_orders, 0) as number_of_orders,
+        coalesce(order_payments.amount, 0) as lifetime_value
 
     from customers
 
     left join customer_orders using (customer_id)
+    left join order_payments on customer_orders.customer_id = order_payments.customer_id
 
 )
 
