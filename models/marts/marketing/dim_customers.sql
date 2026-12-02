@@ -6,12 +6,8 @@ with customers as (
 
 orders as (
 
-    select * from {{ ref('stg_jaffle_shop__orders') }}
+    select * from {{ ref('fct_orders') }}
 
-),
-
-payments as (
-    select * from {{ ref('stg_stripe__payments') }}
 ),
 
 customer_orders as (
@@ -21,22 +17,13 @@ customer_orders as (
 
         min(order_date) as first_order_date,
         max(order_date) as most_recent_order_date,
-        count(order_id) as number_of_orders
+        count(order_id) as number_of_orders,
+        sum(amount) as lifetime_value
 
     from orders
 
     group by 1
 
-),
-
-order_payments as (
-        select
-             orders.customer_id,
-             sum(payments.amount) as amount
-        from payments
-           join orders on orders.order_id = payments.order_id
-    group by
-           orders.customer_id
 ),
 
 final as (
@@ -48,12 +35,11 @@ final as (
         customer_orders.first_order_date,
         customer_orders.most_recent_order_date,
         coalesce(customer_orders.number_of_orders, 0) as number_of_orders,
-        coalesce(order_payments.amount, 0) as lifetime_value
+        coalesce(customer_orders.lifetime_value, 0) as lifetime_value
 
     from customers
 
     left join customer_orders using (customer_id)
-    left join order_payments on customer_orders.customer_id = order_payments.customer_id
 
 )
 
